@@ -1,106 +1,96 @@
 /**
- * AI Algorithm for Tank 2 — Precision Hunter v4
- * Input:  info { map, self, stats }
- * Output: { forward, backward, left, right, fire }
- *
- * Strategy: relentless chase + precision fire + wall bounce recovery
+ * AI Algorithm 1 — Precision Hunter 3D (Player 2)
+ * Framerate-independent using Date.now().
+ * Strategy: charge to close range, strafe to dodge, fire when aimed.
+ * Gun pitch: auto-aimed by engine. Limits: up 40°, down 10°.
  */
 const _alg1 = {
-  lastX: 0, lastY: 0,
-  stuckFrames: 0,
+  evadeUntil: 0,
   evadeDir: 1,
-  evadeFrames: 0,
-  lastAngle: 0,
-  spinFrames: 0,
+  lastCheckTime: 0,
+  lastCheckX: 0,
+  lastCheckZ: 0,
+  strafeDir: 1,
+  strafeUntil: 0,
+  wasForward: false,
 };
 
 function aiUpdate(info) {
-  const actions = { forward: false, backward: false, left: false, right: false, fire: false };
-
+  const a = { forward: false, backward: false, left: false, right: false,
+              turretLeft: false, turretRight: false, fire: false };
   if (info.self.dead) {
-    _alg1.stuckFrames = 0;
-    _alg1.evadeFrames = 0;
-    _alg1.spinFrames = 0;
-    return actions;
+    _alg1.evadeUntil = 0;
+    _alg1.lastCheckTime = 0;
+    return a;
   }
 
-  const { wallDist, enemyAngle, enemyDist } = info.stats;
-  const absAngle = Math.abs(enemyAngle);
+  const now = Date.now();
+  const { angleH, distance } = info.enemy;
+  const turretDeg = info.self.turretAngle; // degrees, +right
+  const aimError = angleH - turretDeg;
 
-  // --- Stuck detection ---
-  const dx = info.self.x - _alg1.lastX;
-  const dy = info.self.y - _alg1.lastY;
-  const moved = Math.sqrt(dx * dx + dy * dy);
-  _alg1.lastX = info.self.x;
-  _alg1.lastY = info.self.y;
+  // --- Turret always tracks enemy ---
+  if (aimError > 1)       a.turretRight = true;
+  else if (aimError < -1) a.turretLeft  = true;
 
-  if (moved < 0.3) _alg1.stuckFrames++;
-  else _alg1.stuckFrames = Math.max(0, _alg1.stuckFrames - 1);
-
-  // --- Spin detection (spinning without progress) ---
-  const angleDelta = Math.abs(enemyAngle - _alg1.lastAngle);
-  _alg1.lastAngle = enemyAngle;
-  if (angleDelta < 1 && absAngle > 30) _alg1.spinFrames++;
-  else _alg1.spinFrames = 0;
-
-  if (_alg1.evadeFrames > 0) _alg1.evadeFrames--;
-
-  // Break stuck/spin with evasion
-  if (_alg1.stuckFrames > 25 || _alg1.spinFrames > 60) {
-    _alg1.evadeDir *= -1;
-    _alg1.stuckFrames = 0;
-    _alg1.spinFrames = 0;
-    _alg1.evadeFrames = 40;
+  // --- Stuck detection (every 1.5s, time-based) ---
+  if (_alg1.lastCheckTime === 0) {
+    _alg1.lastCheckTime = now;
+    _alg1.lastCheckX = info.self.x;
+    _alg1.lastCheckZ = info.self.z;
+  }
+  if (now - _alg1.lastCheckTime > 1500) {
+    const traveled = Math.hypot(info.self.x - _alg1.lastCheckX,
+                                info.self.z - _alg1.lastCheckZ);
+    if (_alg1.wasForward && traveled < 2.5) {
+      // Tried to move but barely went anywhere → stuck
+      _alg1.evadeDir = angleH >= 0 ? 1 : -1;
+      _alg1.evadeUntil = now + 1800;
+    }
+    _alg1.lastCheckTime = now;
+    _alg1.lastCheckX = info.self.x;
+    _alg1.lastCheckZ = info.self.z;
+    _alg1.wasForward = false;
   }
 
-  if (_alg1.evadeFrames > 0) {
-    actions.backward = true;
-    if (_alg1.evadeDir > 0) actions.right = true;
-    else actions.left = true;
-    return actions;
+  // --- Evasion mode ---
+  if (now < _alg1.evadeUntil) {
+    a.backward = true;
+    if (_alg1.evadeDir > 0) a.right = true; else a.left = true;
+    if (Math.abs(aimError) < 12 && distance < 70) a.fire = true;
+    return a;
   }
 
-  // --- Wall: back up and turn toward enemy ---
-  if (wallDist < 45) {
-    actions.backward = true;
-    if (enemyAngle >= 0) actions.right = true;
-    else actions.left = true;
-    return actions;
+  // --- Body rotation: keep enemy in turret arc (±20°) ---
+  if      (angleH >  22) a.right = true;
+  else if (angleH < -22) a.left  = true;
+  else if (angleH >   5) a.right = true;
+  else if (angleH <  -5) a.left  = true;
+
+  // --- Adaptive fire threshold ---
+  const hitAngle = distance > 3
+    ? Math.asin(Math.min(1, 3.5 / distance)) * 180 / Math.PI
+    : 15;
+  const fireThresh = Math.min(13, Math.max(4, hitAngle));
+  if (Math.abs(aimError) < fireThresh && distance < 90) a.fire = true;
+
+  // --- Movement by range ---
+  if (distance > 45) {
+    // Far: charge straight at enemy
+    if (Math.abs(angleH) < 80) { a.forward = true; _alg1.wasForward = true; }
+  } else if (distance > 14) {
+    // Medium: strafe + fight
+    if (now > _alg1.strafeUntil) {
+      _alg1.strafeDir *= -1;
+      _alg1.strafeUntil = now + 1500 + Math.random() * 1000;
+    }
+    if (Math.abs(angleH) < 65) { a.forward = true; _alg1.wasForward = true; }
+    if (_alg1.strafeDir > 0) a.right = true; else a.left = true;
+  } else {
+    // Too close: back off + strafe to keep angular variety
+    a.backward = true;
+    if (_alg1.strafeDir > 0) a.right = true; else a.left = true;
   }
 
-  // --- Core: Aim + Chase + Fire ---
-
-  // 1. Always rotate toward enemy (proportional steering)
-  if (enemyAngle > 2) actions.right = true;
-  else if (enemyAngle < -2) actions.left = true;
-
-  // 2. Fire when well-aimed
-  if (absAngle <= 12) {
-    actions.fire = true;
-  }
-
-  // 3. Chase: move forward when facing enemy and wall is clear
-  if (absAngle < 45 && wallDist > 55) {
-    actions.forward = true;
-  }
-
-  // 4. When enemy is far, be aggressive
-  if (enemyDist > 300 && absAngle < 60 && wallDist > 55) {
-    actions.forward = true;
-  }
-
-  // 5. When enemy is very close, keep aiming but don't always rush
-  if (enemyDist < 100 && absAngle > 30) {
-    actions.forward = false; // stop and aim first
-  }
-
-  // 6. If enemy is behind, just turn (don't move)
-  if (absAngle > 90) {
-    actions.forward = false;
-    actions.backward = false;
-    actions.right = enemyAngle > 0;
-    actions.left = enemyAngle <= 0;
-  }
-
-  return actions;
+  return a;
 }

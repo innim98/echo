@@ -1,101 +1,110 @@
-# Tank Battle Game - Requirements
+# Tank Battle 3D - Requirements
 
 ## Overview
-2대의 AI 탱크가 전장에서 자유롭게 이동하며 사격하여 점수를 얻는 웹 게임.
-먼저 목표 점수에 도달한 쪽이 승리한다. AI vs AI 관전 모드를 지원한다.
+2대의 AI 탱크가 3D 랜덤 지형 위에서 자유롭게 이동하며 사격하여 점수를 얻는 웹 게임.
+먼저 목표 점수에 도달한 쪽이 승리한다.
 
 ---
 
-## FR-01: 게임 기본
-- HTML5 Canvas (800x600) + vanilla JavaScript
-- 60fps `requestAnimationFrame` 루프, 델타 타임 기반
-- 게임 상태: MENU → PLAYING → GAME_OVER
+## FR-01: 기술 스택
+- Three.js (WebGL) 기반 3D 렌더링
+- vanilla JavaScript, 외부 빌드 도구 없음
+- `index.html` + Three.js CDN + 알고리즘 파일
 
-## FR-02: 탱크
-- 2대의 탱크: Player 1 (파랑), Player 2 (빨강)
-- 탱크 모양: 앞이 뾰족한 삼각형 3꼭짓점 — 코(W/2+1, 0), 후좌(-W/2, -H/2), 후우(-W/2, H/2)
-  - 렌더링과 충돌 판정 모두 동일한 삼각형 사용
+## FR-02: 지형
+- Simplex/Perlin 노이즈 기반 랜덤 높이맵
+- 완만한 산과 계곡 (너무 거칠지 않은 지형)
+- 지형 크기: 200×200 유닛, 격자 해상도 128×128
+- 잔디/흙 느낌의 색상 (높이에 따라 그라데이션)
+- 경사 제한: 약 35° 이상이면 탱크 등반 불가
+
+## FR-03: 탱크 모델링
+탱크는 상층(포탑)과 하층(차체+궤도)으로 구성된다.
+
+### 하층 — 차체 & 궤도
+- **차체**: 납작한 육면체 (가운데 본체)
+- **궤도**: 차체 양옆에 부착된 긴 육면체 2개 (왼쪽/오른쪽 트랙)
+- 차체는 지형 노멀에 맞춰 기울어짐
+
+### 상층 — 포탑 & 포신
+- **포탑**: 차체 위에 올려진 둥근 원통형 또는 돔 형태
+- **포신**: 포탑 전면에서 돌출된 가는 원통
+- 포탑: 차체 기준 좌우 ±20° 회전 가능
+- 포신: 포탑 기준 위 40°, 아래 10° 회전 가능 (비대칭)
+
+### 색상
+- Player 1: 파랑 계열
+- Player 2: 빨강 계열
+
+## FR-04: 탱크 이동
 - 회전 기반 이동 (전진/후진/좌회전/우회전)
-- 이동 속도 150px/s, 회전 속도 180°/s
-- 충돌: 캔버스 경계, 장애물, 상대 탱크와 통과 불가
-- 코 슬라이딩: 전진 차단 시 ±15° 비껴서 미끄러짐
+- 지형 위를 따라 이동 (Raycaster로 높이 추적)
+- 경사면에서 자연스럽게 기울어짐
+- 급경사(35°↑) 등반 불가
+- 이동 속도: 15 유닛/s, 회전 속도: 90°/s
 
-## FR-03: 사격
-- 탱크 전방으로 직선 발사, 속도 400px/s
-- 쿨다운 1초, 최대 동시 3발
-- 벽/장애물/상대 탱크에 닿으면 소멸
+## FR-05: 포탑 & 포신 제어
+- 포탑 좌우 회전: ±20° (차체 기준), 회전 속도 45°/s
+- 포신 상하 회전: ±10° (포탑 기준), 회전 속도 30°/s
+- AI가 제어하는 액션에 포탑/포신 추가 (총 7개 액션)
 
-## FR-04: 점수 & 승리
-- 상대 피격 시 +1점, 5점 먼저 달성하면 승리
-- 화면 상단에 점수 및 점수 도트 표시
+## FR-06: 사격
+- 포신 끝에서 직선 발사 (3D 방향)
+- 탄속: 80 유닛/s
+- 쿨다운 1.5초, 최대 동시 3발
+- 지형 또는 상대 탱크에 충돌 시 소멸 + 폭발 이펙트
 
-## FR-05: 리스폰
-- 피격 시 1.5초 비활성 후 안전한 랜덤 위치에 리스폰
-- 리스폰 후 0.5초 무적 (깜빡임 표시)
+## FR-07: 점수 & 승리
+- 상대 피격 시 +1점
+- 5점 먼저 달성하면 승리
+- 45초간 점수 변화 없으면 교착상태 판정
 
-## FR-06: 전장
-- 5개 정적 장애물 (벽돌 패턴), 대칭 배치
-- 어두운 배경 + 격자 라인
-
-## FR-07: 충돌 감지
-- 탱크: 삼각형 외형에 맞춘 3꼭짓점 (코, 후좌, 후우) 기반 충돌
-  - `polyOverlapsRect()` — 탱크↔장애물
-  - `polyOverlapsPoly()` — 탱크↔탱크
-  - `circleOverlapsPoly()` — 총알↔탱크
-- 총알↔장애물: `circleRect()`
-
-## FR-08: Tank Stats HUD
-- 각 탱크 하단에 실시간 스탯 패널 (반투명 박스)
-- 3가지 정보:
-  - **Wall**: 전방 레이캐스팅으로 벽/장애물까지 최소 거리
-  - **Angle**: 전방 기준 상대방 각도 (−180°~+180°)
-  - **Dist**: 상대방과의 직선 거리
+## FR-08: 리스폰
+- 피격 시 2초 대기 후 랜덤 위치 리스폰
+- 리스폰 후 1초 무적
 
 ## FR-09: AI 시스템
-- 양쪽 탱크 모두 AI가 조종 (AI vs AI 관전 모드)
-- AI는 사람과 동일한 5개 액션만 사용: `{ forward, backward, left, right, fire }`
-- AI 입력: `{ map: {width, height, obstacles}, self: {x, y, angle, cooldown, dead}, stats: {wallDist, enemyAngle, enemyDist} }`
-- 알고리즘은 별도 JS 파일로 분리, `tank.aiFunc`로 연결
+- 양쪽 모두 AI 제어 (AI vs AI 관전)
+- 7개 액션: forward, backward, left, right, turretLeft, turretRight, fire
+  - (포신 상하는 AI가 자동 조준 시 내부 계산)
+- AI 입력: map 정보, self 상태 (위치, 각도, 포탑각, 높이), 상대 정보 (거리, 각도)
+- alg1.js (P2), alg2.js (P1) 별도 파일
 
-## FR-10: AI 알고리즘 — alg1.js (Player 2)
-- 함수명: `aiUpdate(info)`
-- 전략: **Precision Hunter** — 추적 + 정밀 사격
-- 벽 회피, 적 추적, ±12° 이내 사격
-- 스턱/스핀 감지 후 회피 기동
-- alg2 상대로 안정적 승리 가능
+## FR-10: 카메라
+- OrbitControls로 관전자 자유 시점
+- 마우스 드래그로 회전, 스크롤로 줌
+- 기본 시점: 전장을 내려다보는 탑뷰
 
-## FR-11: AI 알고리즘 — alg2.js (Player 1)
-- 함수명: `ai2Update(info)`
-- 전략: **Circle Strafe** — 원형 기동 + 측면 공격
-- 중거리(200~350px) 유지, 적 주변 궤도 회전
-- 히트 앤 런: 사격 후 궤도 방향 전환
+## FR-11: HUD
+- HTML 오버레이로 점수 표시 (Canvas 위에)
+- Player 1 좌측, Player 2 우측
+- 게임 상태: MENU / PLAYING / GAME_OVER
 
-## FR-12: 교착상태 감지
-- 45초간 점수 변화 없으면 교착상태 판정
-- `document.title`에 결과 표시 (WINNER:N 또는 STALEMATE)
-
-## FR-13: 게임 화면
-- **메뉴**: 타이틀, AI 알고리즘 소개, "Press Space to Start"
-- **플레이**: 전장 + HUD + 스탯 패널
-- **게임 오버**: 승자 발표, 최종 점수, "Press Space to Restart"
-- 이펙트: 머즐 플래시, 폭발 효과
+## FR-12: 이펙트
+- 발사 시 머즐 플래시 (포인트 라이트 순간 점멸)
+- 피격 시 폭발 파티클
+- 포탄 궤적: 작은 구체
 
 ---
 
 ## Game Parameters
 
-| Parameter         | Value      |
+| Parameter         | Value       |
 |-------------------|------------|
-| Canvas            | 800×600    |
-| Tank size         | 40×30 px   |
-| Tank speed        | 150 px/s   |
-| Rotation speed    | 180°/s     |
-| Bullet speed      | 400 px/s   |
-| Bullet radius     | 4 px       |
-| Fire cooldown     | 1 s        |
+| Terrain size      | 200×200    |
+| Grid resolution   | 128×128    |
+| Max slope         | 35°        |
+| Tank speed        | 15 u/s     |
+| Rotation speed    | 90°/s      |
+| Turret yaw range  | ±20°       |
+| Turret yaw speed  | 45°/s      |
+| Gun pitch range   | +40° / -10° |
+| Gun pitch speed   | 30°/s      |
+| Bullet speed      | 80 u/s     |
+| Fire cooldown     | 1.5 s      |
 | Max bullets       | 3          |
-| Respawn delay     | 1.5 s      |
-| Invincibility     | 0.5 s      |
+| Respawn delay     | 2 s        |
+| Invincibility     | 1 s        |
 | Win score         | 5          |
 | Stalemate timeout | 45 s       |
 
@@ -103,8 +112,8 @@
 
 ```
 echo/
-├── index.html     # 게임 엔진 (렌더링, 물리, 충돌, HUD)
-├── alg1.js        # AI 알고리즘 1 — Precision Hunter (P2)
-├── alg2.js        # AI 알고리즘 2 — Circle Strafe (P1)
-└── scripts/       # Playwright 테스트 스크립트
+├── index.html     # 3D 게임 (Three.js + HUD + 게임 로직)
+├── alg1.js        # AI 알고리즘 1 (P2)
+├── alg2.js        # AI 알고리즘 2 (P1)
+└── scripts/       # 테스트 스크립트
 ```

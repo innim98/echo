@@ -1,79 +1,119 @@
 /**
- * AI Algorithm 2 for Tank 1 — Circle Strafe & Hit-and-Run
- * Input:  info { map, self, stats }
- * Output: { forward, backward, left, right, fire }
- *
- * Strategy: maintain medium range, orbit around enemy, fire from the side
+ * AI Algorithm 2 — Aggressive Rusher 3D (Player 1)
+ * Framerate-independent using Date.now().
+ * Strategy: always close distance, rotate around terrain using side-step navigation,
+ * fire aggressively at close range. Never stall for 45s.
  */
-const _alg2State = { strafeDir: 1, switchTimer: 0 };
+const _alg2 = {
+  evadeUntil: 0,
+  evadeDir: 1,
+  // Stuck navigation
+  lastCheckTime: 0,
+  lastCheckX: 0,
+  lastCheckZ: 0,
+  wasForward: false,
+  navUntil: 0,       // currently navigating around obstacle
+  navDir: 1,         // which side to go around
+  navAttempts: 0,    // how many detour attempts made
+};
 
 function ai2Update(info) {
-  const actions = { forward: false, backward: false, left: false, right: false, fire: false };
-
+  const a = { forward: false, backward: false, left: false, right: false,
+              turretLeft: false, turretRight: false, fire: false };
   if (info.self.dead) {
-    _alg2State.switchTimer = 0;
-    return actions;
+    _alg2.evadeUntil = 0;
+    _alg2.lastCheckTime = 0;
+    _alg2.navUntil = 0;
+    _alg2.navAttempts = 0;
+    return a;
   }
 
-  const { wallDist, enemyAngle, enemyDist } = info.stats;
+  const now = Date.now();
+  const { angleH, distance } = info.enemy;
+  const turretDeg = info.self.turretAngle;
+  const aimError = angleH - turretDeg;
 
-  // Track strafe direction switch timer
-  _alg2State.switchTimer = Math.max(0, _alg2State.switchTimer - 1/60);
+  // --- Turret always tracks enemy ---
+  if (aimError > 1)       a.turretRight = true;
+  else if (aimError < -1) a.turretLeft  = true;
 
-  // 1. Wall avoidance — back up and turn away
-  if (wallDist < 60) {
-    actions.backward = true;
-    actions.right = _alg2State.strafeDir > 0;
-    actions.left = _alg2State.strafeDir <= 0;
-    return actions;
+  // --- Adaptive fire threshold ---
+  const hitAngle = distance > 3
+    ? Math.asin(Math.min(1, 3.5 / distance)) * 180 / Math.PI : 15;
+  const fireThresh = Math.min(14, Math.max(4, hitAngle));
+  if (Math.abs(aimError) < fireThresh && distance < 90) a.fire = true;
+
+  // --- Stuck detection (every 1.2s) ---
+  if (_alg2.lastCheckTime === 0) {
+    _alg2.lastCheckTime = now;
+    _alg2.lastCheckX = info.self.x;
+    _alg2.lastCheckZ = info.self.z;
   }
-
-  // 2. Distance management
-  const IDEAL_MIN = 200;
-  const IDEAL_MAX = 350;
-
-  if (enemyDist < IDEAL_MIN) {
-    // Too close — back away
-    actions.backward = true;
-  } else if (enemyDist > IDEAL_MAX) {
-    // Too far — approach, but at an angle
-    if (Math.abs(enemyAngle) < 60) {
-      actions.forward = true;
+  if (now - _alg2.lastCheckTime > 1200) {
+    const traveled = Math.hypot(info.self.x - _alg2.lastCheckX,
+                                info.self.z - _alg2.lastCheckZ);
+    if (_alg2.wasForward && traveled < 2.0) {
+      // Stuck — start obstacle navigation
+      _alg2.navAttempts++;
+      // Alternate sides each attempt, get more extreme each time
+      _alg2.navDir = (_alg2.navAttempts % 2 === 0) ? 1 : -1;
+      _alg2.navUntil = now + 1200 + _alg2.navAttempts * 200;
+      // After 4 failed attempts, try backing up instead
+      if (_alg2.navAttempts > 4) {
+        _alg2.evadeUntil = now + 2000;
+        _alg2.evadeDir = _alg2.navDir;
+        _alg2.navAttempts = 0;
+      }
+    } else if (traveled > 4.0) {
+      _alg2.navAttempts = 0; // made real progress, reset
     }
+    _alg2.lastCheckTime = now;
+    _alg2.lastCheckX = info.self.x;
+    _alg2.lastCheckZ = info.self.z;
+    _alg2.wasForward = false;
+  }
+
+  // --- Evasion mode (back up) ---
+  if (now < _alg2.evadeUntil) {
+    a.backward = true;
+    if (_alg2.evadeDir > 0) a.right = true; else a.left = true;
+    if (Math.abs(aimError) < 12 && distance < 70) a.fire = true;
+    return a;
+  }
+
+  // --- Obstacle navigation mode (go around terrain) ---
+  if (now < _alg2.navUntil) {
+    // Turn body toward enemy + sidestep on navDir
+    if (angleH > 10)       a.right = true;
+    else if (angleH < -10) a.left  = true;
+    a.forward = true;
+    _alg2.wasForward = true;
+    // Also slide sideways to go around
+    if (_alg2.navDir > 0) a.right = true; else a.left = true;
+    return a;
+  }
+
+  // --- Normal: body rotation to keep enemy in turret arc ---
+  if      (angleH >  22) a.right = true;
+  else if (angleH < -22) a.left  = true;
+  else if (angleH >   5) a.right = true;
+  else if (angleH <  -5) a.left  = true;
+
+  // --- Movement: always close distance aggressively ---
+  if (distance < 12) {
+    // Too close — back off slightly
+    a.backward = true;
   } else {
-    // In sweet spot — strafe forward to orbit
-    if (wallDist > 80) {
-      actions.forward = true;
+    // Always pursue — forward whenever enemy is in front hemisphere
+    if (Math.abs(angleH) < 85) {
+      a.forward = true;
+      _alg2.wasForward = true;
+    } else {
+      // Enemy behind — turn fast, still push forward a little
+      a.forward = true;
+      _alg2.wasForward = true;
     }
   }
 
-  // 3. Circle strafe — keep enemy at ~40° to the side
-  const TARGET_ANGLE = 40 * _alg2State.strafeDir;
-  const angleDiff = enemyAngle - TARGET_ANGLE;
-
-  if (angleDiff > 5) {
-    actions.right = true;
-  } else if (angleDiff < -5) {
-    actions.left = true;
-  }
-
-  // 4. Fire when aimed (within ±10°) — then switch strafe direction
-  if (Math.abs(enemyAngle) <= 10) {
-    actions.fire = true;
-
-    // Hit-and-run: switch orbit direction after firing
-    if (_alg2State.switchTimer <= 0) {
-      _alg2State.strafeDir *= -1;
-      _alg2State.switchTimer = 1.5; // don't switch again for 1.5s
-    }
-  }
-
-  // 5. If enemy is behind (>120°), turn aggressively to reacquire
-  if (Math.abs(enemyAngle) > 120) {
-    actions.left = enemyAngle < 0;
-    actions.right = enemyAngle >= 0;
-    actions.forward = wallDist > 80;
-  }
-
-  return actions;
+  return a;
 }
