@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>코디 거울</title>
+<meta name="claude:search" content="A hands-free outfit mirror in Korean. Prop up a phone, say 이거 어때, and the page counts down, takes a photo and has Claude give spoken styling advice; it can also compare looks. Looks like a fitting room with a red curtain. Also known as a virtual stylist, outfit check or smart mirror.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0b10);--ink:light-dark(#2b0d14,#ffeef0);--soft:light-dark(#ffe3e6,#3b151e);--red:light-dark(#c4203f,#a51a35);--link:light-dark(#b01936,#ff9aaa);--yel:#ffd743}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+h1,h2,.big{font-family:Jua,"Apple SD Gothic Neo",sans-serif;font-weight:400;line-height:1.15;margin:0}
+h2{font-size:24px}p{margin:0}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+#stage{position:relative;background:#7d1029;aspect-ratio:3/4;overflow:hidden;color:#fff}
+#stage svg,#stage video,#stage img{position:absolute;inset:0;width:100%;height:100%}
+#stage video,#stage img{object-fit:contain;background:#16070b}
+.mirror{transform:scaleX(-1)}
+#hero{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:0 21%}
+#hero h1{font-size:clamp(32px,9vw,46px);color:#2b0d14}
+#hero p{color:#2b0d14}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:min(62vw,320px);color:var(--yel);-webkit-text-stroke:6px #2b0d14;paint-order:stroke fill;pointer-events:none}
+#status{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:#2b0d14;color:#fff;font-size:clamp(22px,6.4vw,32px);text-align:center}
+#heard{display:block;font:15px/1.4 "Noto Sans KR",sans-serif;color:#ffd0d6;min-height:1.4em}
+.side{padding:20px max(16px,4vw) 48px;display:grid;gap:26px;align-content:start}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:700 16px/1.2 "Noto Sans KR",sans-serif;min-height:46px;padding:10px 16px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.go{background:var(--yel);color:#2b0d14}
+#hero .go{font-size:20px;min-height:58px;padding:12px 28px}
+button[aria-pressed=true]{background:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.btn:focus-within{outline:3px solid var(--link);outline-offset:2px}
+label,.lab{font-weight:700;display:block;margin-bottom:6px}
+input[type=text]{font:16px/1.4 "Noto Sans KR",sans-serif;width:100%;min-height:46px;padding:9px 12px;border:2px solid var(--red);border-radius:10px;background:var(--bg);color:var(--ink)}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+#note{background:var(--yel);color:#2b0d14;padding:12px 14px;border-radius:10px}
+#verdict{background:var(--red);color:#fff;margin:0 calc(-1*max(16px,4vw));padding:22px max(16px,4vw)}
+#verdict h2{font-size:32px;margin-bottom:10px}
+#verdict h3{margin:16px 0 4px;font-size:16px;color:var(--yel)}
+#verdict ul{margin:0;padding-left:1.2em}
+#shots{display:flex;gap:10px;overflow-x:auto;padding:3px}
+#shots button{flex:none;width:96px;padding:0;overflow:hidden;flex-direction:column;border:3px solid transparent}
+#shots button[aria-pressed=true]{border-color:var(--red)}
+#shots img{width:100%;height:120px;object-fit:cover;display:block}
+#shots span{padding:6px}
+dl{margin:0;display:grid;gap:10px}dt{font:20px/1.3 Jua,sans-serif;color:var(--link)}dd{margin:0}
+small{font-size:14px;line-height:1.55;display:block}
+form{display:flex;gap:8px}form button{flex:none}
+@media(min-width:680px){main{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100%}#stage{position:sticky;top:0;align-self:start;max-height:100vh;width:100%}#hero h1{font-size:clamp(32px,4.4vw,52px)}#count{font-size:min(36vw,360px)}#status{font-size:clamp(22px,2.8vw,32px)}#verdict{margin:0;border-radius:14px;padding:22px}}
+</style>
+</head>
+<body>
+<main>
+<section id="stage" aria-label="거울">
+  <svg id="room" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#fff5f2"/><stop offset="1" stop-color="#ffd0d3"/></linearGradient></defs>
+    <path fill="#c4203f" d="M0 0h300v400H0z"/><g id="folds"></g>
+    <path fill="#5e0a1e" d="M0 366h300v34H0z"/>
+    <ellipse cx="156" cy="374" rx="112" ry="9" fill="#3d0613"/>
+    <path fill="#8b1530" d="M46 372V148C46 82 92 34 150 34s104 48 104 114v224z" transform="translate(7 3)"/>
+    <path fill="#ffd743" d="M46 372V148C46 82 92 34 150 34s104 48 104 114v224z"/>
+    <path fill="url(#g)" d="M56 362V148C56 88 98 44 150 44s94 44 94 104v214z"/>
+    <path fill="#fff" opacity=".6" d="M70 250 196 66l16 14L70 288zM70 306 226 94l5 8L70 322z"/>
+  </svg>
+  <video id="cam" class="mirror" playsinline muted autoplay hidden></video>
+  <img id="still" alt="평가 중인 사진" hidden>
+  <div id="hero"><h1>이거 어때?</h1><p>폰을 세워두고 말만 하세요. 찍어서 봐드릴게요.</p><button id="start" class="go">거울 켜기</button></div>
+  <div id="count" class="big" aria-hidden="true" hidden></div>
+  <div id="status" class="big" role="status" hidden><span id="st"></span><span id="heard"></span></div>
+</section>
+<section class="side">
+  <p id="note" role="alert" hidden></p>
+  <div class="row" id="live" hidden>
+    <button id="shoot" class="go">찍기</button><button id="cancel">멈추기</button>
+    <button id="voice" aria-pressed="false">음성 켜기</button><button id="flip">카메라 전환</button><button id="end">거울 끄기</button>
+  </div>
+  <article id="verdict" hidden><h2 id="vh"></h2><p id="vs"></p><div id="vg"><h3>좋은 점</h3><ul></ul></div><div id="vc"><h3>바꿔볼 점</h3><ul></ul></div></article>
+  <div id="closet" hidden><h2>오늘 입어본 옷</h2><div id="shots"></div>
+    <div class="row" style="margin-top:10px"><button id="compare">비교하기</button><button id="again">다시 듣기</button><button id="del">선택한 사진 지우기</button></div></div>
+  <div><label for="occ">어디 가는 옷인가요?</label><input type="text" id="occ" maxlength="120" placeholder="예: 저녁 결혼식 하객, 야외 이동 많음"></div>
+  <form id="ask"><input type="text" id="q" maxlength="300" aria-label="추가 질문" placeholder="예: 신발은 뭐가 좋을까?"><button>묻기</button></form>
+  <div><span class="lab" id="tl">말한 뒤 촬영까지</span><div class="row" role="group" aria-labelledby="tl" id="timer"><button data-s="3">3초</button><button data-s="5">5초</button><button data-s="10">10초</button>
+    <label class="btn file" style="margin:0">사진 올리기<input type="file" id="file" accept="image/jpeg,image/png,image/webp"></label></div></div>
+  <div><h2 style="margin-bottom:12px">이렇게 말하세요</h2><dl>
+    <div><dt>“이거 어때?”</dt><dd>사진을 찍고 평가합니다. “이거 어때, 면접 가는데”처럼 상황을 붙여도 됩니다.</dd></div>
+    <div><dt>“비교해줘”</dt><dd>찍어둔 옷 중 무엇이 나은지 고릅니다.</dd></div>
+    <div><dt>“클로드, 신발은 뭐가 좋아?”</dt><dd>가장 최근 사진을 보고 답합니다.</dd></div>
+    <div><dt>“그만”</dt><dd>촬영이나 분석을 멈춥니다. 답변을 읽는 중에는 멈추기 버튼을 누르세요.</dd></div></dl></div>
+  <small>사진은 평가할 때만 Claude로 전송되고 이 페이지에는 저장되지 않습니다. 새로고침하면 사라집니다. 음성 인식은 브라우저의 기능을 쓰므로 음성이 브라우저 제공사 서버에서 처리될 수 있습니다. 평가에는 보통 5~60초가 걸리고 Claude 사용량이 쓰입니다.</small>
+</section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i), wait=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+$('folds').innerHTML=Array.from({length:8},(_,i)=>`<path fill="#a5162f" d="M${i*40} 0h15q-6 190 3 366h-20q6-180 2-366z"/><path fill="#de4059" d="M${i*40+22} 0h5q-3 190 1 366h-7q4-180 1-366z"/>`).join('');
+
+const caps={};
+const ready=Promise.all(['sample','tts','permissions'].map(async n=>{try{caps[n]=await window.claude?.use(n)}catch{}}));
+const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
+let mode='off', stream=null, facing='user', shots=[], picked=null, nextNo=1, ctl=null, run=0;
+let rec=null, voiceOn=false, fails=0, phraseTimer=0, secs=+store.get('mirror-secs')||3, audio=null;
+
+/* 화면 */
+const words={listening:()=>voiceOn?'“이거 어때?”라고 말하세요':'찍기 버튼을 누르세요',countdown:()=>'그대로 서 계세요',thinking:()=>'살펴보는 중입니다',speaking:()=>'답변하는 중입니다'};
+function setMode(m){
+  mode=m; const live=!!stream, busy=m!=='listening'&&m!=='off';
+  $('status').hidden=m==='off'; $('st').textContent=words[m]?.()||'';
+  if(m!=='listening')$('heard').textContent='';
+  $('live').hidden=!live&&!busy; $('shoot').hidden=$('flip').hidden=$('end').hidden=$('voice').hidden=!live;
+  $('hero').hidden=live||busy; $('cam').hidden=!live; $('cancel').disabled=!busy;
+  for(const i of ['shoot','flip','compare','again','del','file'])$(i).disabled=busy;
+  $('ask').querySelector('button').disabled=busy;
+  if(m!=='countdown')$('count').hidden=true;
+  if(m!=='thinking'&&m!=='speaking')$('still').hidden=true;
+  $('voice').hidden=!live||!Rec; $('voice').textContent=voiceOn?'음성 끄기':'음성 켜기'; $('voice').setAttribute('aria-pressed',voiceOn);
+  m==='listening'&&voiceOn?listen():hush();
+}
+const rest=()=>setMode(stream?'listening':'off');
+function note(t){$('note').textContent=t||'';$('note').hidden=!t}
+function list(box,a){const u=$(box).querySelector('ul');u.replaceChildren(...a.map(t=>{const l=document.createElement('li');l.textContent=t;return l}));$(box).hidden=!a.length}
+function show(v){$('verdict').hidden=!v;if(!v)return;$('vh').textContent=v.headline;$('vs').textContent=v.say;list('vg',v.good);list('vc',v.change)}
+function drawShots(){
+  $('closet').hidden=!shots.length; $('compare').hidden=shots.length<2; $('again').hidden=$('verdict').hidden;
+  $('shots').replaceChildren(...shots.map(s=>{const b=document.createElement('button'),i=new Image,t=document.createElement('span');i.src=s.url;i.alt='';t.textContent=s.no+'번';b.append(i,t);b.setAttribute('aria-pressed',s===picked);b.onclick=()=>{picked=s;show(s.verdict);drawShots()};return b}));
+}
+
+/* 음성 인식: 대기 상태에서만 켠다 */
+function hush(){clearTimeout(phraseTimer);const r=rec;rec=null;if(r){r.onend=r.onresult=r.onerror=null;try{r.abort()}catch{}}}
+function listen(){
+  if(rec||!Rec||document.hidden)return;
+  const r=rec=new Rec, t0=Date.now(); let fatal='';
+  r.lang='ko-KR'; r.continuous=true; r.interimResults=true;
+  r.onresult=e=>{
+    fails=0; let t=''; for(let i=e.resultIndex;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';
+    t=t.trim(); $('heard').textContent=t; clearTimeout(phraseTimer);
+    if(intent(t))phraseTimer=setTimeout(()=>act(t),1000);
+  };
+  r.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture|language/.test(e.error))fatal=e.error};
+  r.onend=()=>{
+    if(rec!==r)return; rec=null;
+    fails=Date.now()-t0<1500?fails+1:0;
+    if(fatal||fails>5){voiceOn=false;fails=0;setMode(mode);note(fatal?'음성 인식을 쓸 수 없습니다. 마이크 권한을 확인하거나 찍기 버튼을 사용하세요.':'음성 인식이 자꾸 끊깁니다. 음성 켜기를 다시 눌러주세요.');return}
+    setTimeout(()=>{if(mode==='listening'&&voiceOn)listen()},250+fails*400);
+  };
+  try{r.start()}catch{rec=null;voiceOn=false;setMode(mode);note('음성 인식을 시작하지 못했습니다. 음성 켜기를 다시 눌러주세요.')}
+}
+function intent(t){
+  const s=t.replace(/[\s.,?!~]/g,'');
+  if(/^(그만|취소|멈춰)/.test(s))return'stop';
+  if(/비교해|비교좀|(뭐가|어느게|어떤게|둘중).*(나아|낫|좋|예뻐|어울)/.test(s)&&!/클로드|클라우드/.test(s))return'compare';
+  if(/(클로드|클라우드)./.test(s))return'ask';
+  if(/(이거|이건|이옷|지금|요거|이렇게|나).*(어때|어떄|어떠|어울)|^(어때|어울려)|찍어/.test(s))return'shoot';
+  return'';
+}
+function act(t){const i=intent(t);if(i==='stop')stop();else if(mode!=='listening')return;else if(i==='compare')compare();else if(i==='ask')question(t.replace(/^.*?(클로드|클라우드)[\s,야아]*/,''));else if(i==='shoot')shoot(t)}
+
+/* 카메라 */
+async function openCam(){
+  stream?.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1920},height:{ideal:1080}}});
+  $('cam').srcObject=stream; $('cam').classList.toggle('mirror',facing==='user'); await $('cam').play().catch(()=>{});
+  stream.getVideoTracks()[0].onended=()=>{closeCam();note('카메라 연결이 끊겼습니다. 거울을 다시 켜주세요.')};
+}
+function closeCam(){stop(true);stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});stream=null;voiceOn=false;setMode('off')}
+const blocked='여기서는 카메라를 쓸 수 없습니다. Claude 앱이라면 이 페이지 링크를 복사해 Safari 주소창에 붙여 여세요. 권한을 거부했다면 브라우저 설정에서 카메라를 허용하세요. 사진 올리기는 지금도 쓸 수 있습니다.';
+async function start(){
+  note(''); $('start').disabled=true; beep(0);
+  try{
+    const p=caps.permissions;
+    if(p){try{
+      const st=await Promise.all(['camera','speech'].map(n=>p.state(n)));
+      if(st[0]==='unavailable'){note(blocked);return}
+      const need=['camera','speech'].filter((n,i)=>st[i]!=='granted'&&st[i]!=='unavailable'&&st[i]!=='denied');
+      if(need.length){note('카메라와 음성 인식을 허용해주세요. 허용하면 페이지가 새로고침되니 거울 켜기를 한 번 더 누르세요.');await p.request(need)}
+    }catch{}}
+    if(!navigator.mediaDevices?.getUserMedia){note(blocked);return}
+    await openCam(); note(''); voiceOn=!!Rec; fails=0;
+    if(!Rec)note('이 브라우저는 음성 인식을 지원하지 않습니다. 찍기 버튼을 사용하세요.');
+    navigator.wakeLock?.request('screen').catch(()=>{});
+    setMode('listening');
+  }catch(e){stream=null;setMode('off');note(e?.name==='NotFoundError'?'카메라를 찾지 못했습니다. 사진 올리기를 사용하세요.':'카메라가 아직 열리지 않았습니다. 방금 허용했다면 거울 켜기를 한 번 더 누르세요. '+blocked)}
+  finally{$('start').disabled=false}
+}
+function beep(f){try{audio??=new(window.AudioContext||window.webkitAudioContext);audio.resume?.();if(!f)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.13)}catch{}}
+function toShot(src,w,h){
+  const k=Math.min(1,1280/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok({no:nextNo++,blob:b,url:URL.createObjectURL(b),verdict:null}):no(new Error('blob')),'image/jpeg',.86));
+}
+function keep(s){shots.push(s);if(shots.length>12)URL.revokeObjectURL(shots.shift().url);picked=s;drawShots()}
+async function shoot(said=''){
+  if(mode!=='listening'||!stream)return; const me=++run; note(''); setMode('countdown'); $('count').hidden=false;
+  for(let n=secs;n>0;n--){$('count').textContent=n;beep(n===1?990:660);await wait(1000);if(me!==run)return}
+  const v=$('cam'); if(!v.videoWidth){rest();note('카메라 화면이 아직 준비되지 않았습니다. 다시 시도해주세요.');return}
+  beep(1320); const s=await toShot(v,v.videoWidth,v.videoHeight).catch(()=>null); if(me!==run)return;
+  if(!s){rest();note('사진을 만들지 못했습니다. 다시 시도해주세요.');return}
+  keep(s); await judge([s],`사용자가 "${said||'이거 어때?'}"라고 물었습니다. 이 옷차림을 평가하세요.`,s);
+}
+
+/* Claude */
+const RULES=`당신은 솔직하고 다정한 스타일리스트입니다. 사용자는 폰에서 떨어져 서서 음성으로 답을 듣습니다. 사진 속 옷차림을 한국어 존댓말로 봐주세요.
+- 보이는 옷만 근거로 핏, 색 조합, 비율, 소재감, 상황 적합도를 말합니다. 브랜드나 가격을 추측하지 말고, 안 보이는 부분은 안 보인다고 말합니다.
+- 빈 칭찬은 하지 않습니다. 안 어울리면 이유와 당장 할 수 있는 대안 하나를 말합니다.
+- 몸매, 체중, 얼굴, 나이, 매력은 언급하지 않고 누구인지 추측하지 않습니다.
+- 사람이나 옷이 안 보이거나 너무 어둡거나 잘렸으면 평가하지 말고 어떻게 서야 하는지 알려줍니다.
+JSON 객체 하나로만 답하세요: {"headline":"15자 안팎의 결론","say":"소리 내어 읽을 2~3문장. 기호나 목록 없이","good":["좋은 점, 최대 3개"],"change":["바꿔볼 점, 최대 3개"]}`;
+const errs={rate_limited:'Claude 사용 한도에 걸렸습니다. 잠시 뒤 다시 시도해주세요.',not_granted:'이 페이지가 Claude를 쓰도록 허용해야 평가할 수 있습니다. 새로고침한 뒤 허용해주세요.',session_expired:'Claude에 다시 로그인해주세요.',refused:'이 사진은 평가할 수 없습니다. 다른 사진으로 시도해주세요.',image_rejected:'이 사진을 읽지 못했습니다. 다시 찍어주세요.',images_unavailable:'여기서는 사진을 Claude로 보낼 수 없습니다. Safari에서 claude.ai에 로그인해 열어주세요.'};
+async function judge(pics,task,owner){
+  const me=++run; setMode('thinking'); $('still').src=pics.at(-1).url; $('still').hidden=false;
+  const c=ctl=new AbortController, t0=Date.now(), tick=setInterval(()=>{if(me===run)$('heard').textContent=Math.round((Date.now()-t0)/1000)+'초'},1000);
+  let v=null, problem='';
+  try{
+    if(!caps.sample)await Promise.race([ready,wait(12000)]);
+    if(!caps.sample)throw{code:'none'};
+    const occ=$('occ').value.trim(), past=shots.filter(s=>s.verdict&&!pics.includes(s)).slice(-4).map(s=>`${s.no}번: ${s.verdict.headline}`).join('\n');
+    const last=owner?.verdict?`\n이 사진에 대한 이전 평가: ${owner.verdict.say}`:'';
+    const j=await caps.sample.json(`${RULES}\n\n상황: ${occ||'말하지 않음'}\n첨부 사진 순서: ${pics.map(s=>s.no+'번').join(', ')}${past?'\n앞서 본 옷:\n'+past:''}${last}\n\n요청: ${task}`,{images:pics.map(s=>s.blob),signal:c.signal,cache:false});
+    const arr=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()).slice(0,3):[];
+    if(typeof j?.say!=='string'||!j.say.trim())throw{code:'invalid_json'};
+    v={headline:typeof j.headline==='string'&&j.headline.trim()||'이렇게 봤어요',say:j.say.trim().slice(0,1500),good:arr(j.good),change:arr(j.change)};
+  }catch(e){problem=e?.code==='none'?'Claude에 연결하지 못했습니다. claude.ai에 로그인한 브라우저에서 열어주세요.':errs[e?.code]||'답을 받지 못했습니다. 다시 시도해주세요.'}
+  clearInterval(tick); if(me!==run)return;
+  if(!v){rest();note(problem);return}
+  if(owner)owner.verdict=v; show(v); drawShots(); await say(v.say,me);
+}
+let shown=()=>$('vs').textContent;
+async function say(text,me=++run){
+  setMode('speaking'); $('st').textContent=$('vh').textContent;
+  let ok=false;
+  if(caps.tts)try{await caps.tts.speak(text);ok=true}catch{}
+  if(me!==run)return;
+  if(!ok&&window.speechSynthesis)await new Promise(r=>{const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.onend=u.onerror=r;speechSynthesis.speak(u);setTimeout(r,4000+text.length*250)});
+  if(me!==run)return;
+  await wait(500); if(me===run)rest();
+}
+function stop(quiet){run++;ctl?.abort();try{caps.tts?.stop()}catch{}try{speechSynthesis.cancel()}catch{}if(!quiet)rest()}
+async function compare(){
+  if(shots.length<2){note('비교하려면 두 벌 이상 찍어주세요.');rest();return}
+  note(''); const me=++run; setMode('thinking'); let max=2;
+  try{max=(await caps.sample.limits()).images?.maxCount||2}catch{}
+  if(me!==run)return;
+  if(max<2){rest();note('여기서는 사진을 한 장씩만 볼 수 있어 비교할 수 없습니다.');return}
+  judge(shots.slice(-Math.min(4,max)),'첨부한 옷차림들을 비교해 하나를 고르고, 번호로 부르며 이유를 말하세요. good에는 고른 옷의 장점, change에는 나머지 옷의 아쉬운 점을 넣으세요.',null);
+}
+function question(q){
+  q=q.trim(); const s=picked&&shots.includes(picked)?picked:shots.at(-1);
+  if(!q){rest();return} if(!s){rest();note('먼저 사진을 찍거나 올려주세요.');return}
+  note(''); judge([s],`사용자의 추가 질문에 답하세요: "${q}"`,s);
+}
+
+/* 연결 */
+$('start').onclick=start; $('shoot').onclick=()=>shoot(); $('cancel').onclick=()=>stop(); $('end').onclick=closeCam;
+$('voice').onclick=()=>{voiceOn=!voiceOn;fails=0;note('');setMode(mode)};
+$('flip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{await openCam()}catch{facing=facing==='user'?'environment':'user';try{await openCam();note('다른 카메라를 열 수 없습니다.')}catch{closeCam();note('카메라를 다시 켜주세요.')}}};
+$('compare').onclick=compare; $('again').onclick=()=>say(shown());
+$('del').onclick=()=>{if(!picked)return;URL.revokeObjectURL(picked.url);shots=shots.filter(s=>s!==picked);picked=shots.at(-1)||null;show(picked?.verdict);drawShots()};
+$('ask').onsubmit=e=>{e.preventDefault();const q=$('q').value;if(!q.trim()||(mode!=='listening'&&mode!=='off'))return;if(shots.length)$('q').value='';question(q)};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;note('');const u=URL.createObjectURL(f),i=new Image;i.src=u;try{await i.decode();const s=await toShot(i,i.naturalWidth,i.naturalHeight);keep(s);judge([s],'이 옷차림을 평가하세요.',s)}catch{note('이 사진을 열지 못했습니다. JPEG나 PNG로 올려주세요.')}finally{URL.revokeObjectURL(u)}};
+const paint=()=>$('timer').querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===secs));
+$('timer').onclick=e=>{const s=+e.target.dataset?.s;if(s){secs=s;store.set('mirror-secs',s);paint()}}; paint();
+$('occ').value=store.get('mirror-occ')||''; $('occ').oninput=()=>store.set('mirror-occ',$('occ').value);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hush();else if(mode==='listening'){$('cam').play().catch(()=>{});if(voiceOn)listen()}});
+const hot=window.claude?.hot; hot?.snapshot?.(()=>({q:$('q').value})); hot?.ready?.(d=>{if(d?.q&&!$('q').value)$('q').value=d.q});
+}
+</script>
+</body>
+</html>
